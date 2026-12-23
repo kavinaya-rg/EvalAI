@@ -24,26 +24,22 @@ function getEvaluationDate(item) {
   if (!value) return null
 
   const date = new Date(value)
-
   return Number.isNaN(date.getTime()) ? null : date
 }
 
 function getEvaluationDateKey(item) {
   const date = getEvaluationDate(item)
-
   if (!date) return null
 
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
-   
-  console.log('Date debug:', value, date, date.toLocaleDateString())
+
   return `${year}-${month}-${day}`
 }
 
 function formatDate(value) {
   const date = getEvaluationDate(value)
-
   return date ? date.toLocaleString() : '—'
 }
 
@@ -57,7 +53,7 @@ function App() {
     average: '—',
     models: '—',
   })
-
+  const [dashboardEvaluations, setDashboardEvaluations] = useState([])
   const [loading, setLoading] = useState(true)
   const [apiError, setApiError] = useState('')
   const [refreshStats, setRefreshStats] = useState(0)
@@ -99,7 +95,7 @@ function App() {
   const [reportStartDate, setReportStartDate] = useState('')
   const [reportEndDate, setReportEndDate] = useState('')
 
-  // Load dashboard statistics
+  // Load dashboard statistics and activity records
   useEffect(() => {
     async function loadStats() {
       try {
@@ -115,10 +111,9 @@ function App() {
         }
 
         const data = await response.json()
-        console.log('API RESPONSE:', data)
-        console.log('FIRST EVALUATION:', data.evaluations[0])
-        console.log('FIRST EVALUATION KEYS:', Object.keys(data.evaluations[0]))
         const evaluations = data.evaluations || []
+
+        setDashboardEvaluations(evaluations)
 
         const completed = evaluations.filter(
           item => item.status === 'completed'
@@ -441,35 +436,31 @@ function App() {
   }
 
   // Filter report records
-const filteredReports = reportData.filter(item => {
-  if (reportStatus !== 'all' && item.status !== reportStatus) {
-    return false
-  }
-
-  if (reportModel !== 'all' && item.model_name !== reportModel) {
-    return false
-  }
-
-  if (reportStartDate || reportEndDate) {
-    const dateKey = getEvaluationDateKey(item)
-
-    // Exclude records without a valid date when date filtering is active.
-    if (!dateKey) return false
-
-    if (reportStartDate && dateKey < reportStartDate) {
+  const filteredReports = reportData.filter(item => {
+    if (reportStatus !== 'all' && item.status !== reportStatus) {
       return false
     }
 
-    if (reportEndDate && dateKey > reportEndDate) {
+    if (reportModel !== 'all' && item.model_name !== reportModel) {
       return false
     }
-  }
 
-  return true
-})
+    if (reportStartDate || reportEndDate) {
+      const dateKey = getEvaluationDateKey(item)
 
-console.log('FIRST REPORT:', reportData[0])
-console.log('REPORT KEYS:', Object.keys(reportData[0] || {}))
+      if (!dateKey) return false
+
+      if (reportStartDate && dateKey < reportStartDate) {
+        return false
+      }
+
+      if (reportEndDate && dateKey > reportEndDate) {
+        return false
+      }
+    }
+
+    return true
+  })
 
   const reportCompleted = filteredReports.filter(
     item => item.status === 'completed'
@@ -671,7 +662,7 @@ console.log('REPORT KEYS:', Object.keys(reportData[0] || {}))
               </section>
 
               <section className="dashboard-grid">
-                <div className="panel">
+                <div className="panel dashboard-overview">
                   <div className="panel-heading">
                     <div>
                       <h2>Evaluation Overview</h2>
@@ -680,13 +671,96 @@ console.log('REPORT KEYS:', Object.keys(reportData[0] || {}))
                     <span className="panel-icon">▥</span>
                   </div>
 
-                  <div className="empty-chart">
-                    <div className="chart-symbol">⌁</div>
-                    <p>Evaluation analytics</p>
-                    <span>
-                      Detailed performance trends will appear here.
-                    </span>
-                  </div>
+                  {(() => {
+                    const today = new Date()
+                    today.setHours(0, 0, 0, 0)
+
+                    const activity = Array.from({ length: 7 }, (_, index) => {
+                      const date = new Date(today)
+                      date.setDate(today.getDate() - (6 - index))
+
+                      const key = [
+                        date.getFullYear(),
+                        String(date.getMonth() + 1).padStart(2, '0'),
+                        String(date.getDate()).padStart(2, '0'),
+                      ].join('-')
+
+                      const count = dashboardEvaluations.filter(item =>
+                        getEvaluationDateKey(item) === key
+                      ).length
+
+                      return {
+                        key,
+                        label: date.toLocaleDateString('en', {
+                          weekday: 'short',
+                        }),
+                        count,
+                      }
+                    })
+
+                    const maxCount = Math.max(
+                      ...activity.map(item => item.count),
+                      1
+                    )
+
+                    const totalActivity = activity.reduce(
+                      (sum, item) => sum + item.count,
+                      0
+                    )
+
+                    return (
+                      <>
+                        <div className="overview-summary">
+                          <div>
+                            <h3>{totalActivity}</h3>
+                            <span>Evaluations this week</span>
+                          </div>
+
+                          <div className="overview-total">
+                            <span>All records</span>
+                            <strong>{stats.total}</strong>
+                          </div>
+                        </div>
+
+                        <div className="activity-chart">
+                          {activity.map(item => (
+                            <div className="activity-column" key={item.key}>
+                              <span className="activity-count">
+                                {item.count > 0 ? item.count : ''}
+                              </span>
+
+                              <div className="activity-bar-container">
+                                <div
+                                  className="activity-bar"
+                                  style={{
+                                    height: `${Math.max(
+                                      item.count > 0
+                                        ? 8
+                                        : 2,
+                                      (item.count / maxCount) * 100
+                                    )}%`,
+                                    opacity: item.count > 0 ? 1 : 0.25,
+                                  }}
+                                />
+                              </div>
+
+                              <span className="activity-day">
+                                {item.label}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="overview-footer">
+                          <span>
+                            <span className="activity-legend-dot" />
+                            Evaluation activity
+                          </span>
+                          <span>Last 7 days</span>
+                        </div>
+                      </>
+                    )
+                  })()}
                 </div>
 
                 <div className="panel">
@@ -2106,3 +2180,110 @@ function getStatusStyle(status) {
 }
 
 export default App
+
+/* Dashboard Evaluation Overview */
+.dashboard-overview {
+  min-height: 300px;
+}
+
+.overview-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28px;
+}
+
+.overview-summary h3 {
+  color: #fff;
+  font-size: 30px;
+  margin: 0 0 6px;
+}
+
+.overview-summary span {
+  color: #9995ad;
+  font-size: 12px;
+}
+
+.overview-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.overview-total strong {
+  color: #b69aff;
+  font-size: 18px;
+}
+
+.activity-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 14px;
+  height: 150px;
+  margin-top: 25px;
+  padding: 0 10px;
+  border-bottom: 1px solid #303044;
+}
+
+.activity-column {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  align-items: center;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.activity-count {
+  color: #d8d5e5;
+  font-size: 11px;
+  min-height: 14px;
+}
+
+.activity-bar-container {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 105px;
+}
+
+.activity-bar {
+  width: min(35px, 75%);
+  min-height: 2px;
+  background: linear-gradient(180deg, #b69aff, #7451c9);
+  border-radius: 6px 6px 2px 2px;
+  transition: height 0.3s ease;
+}
+
+.activity-day {
+  color: #9995ad;
+  font-size: 11px;
+  padding-bottom: 10px;
+}
+
+.overview-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 17px;
+  color: #9995ad;
+  font-size: 11px;
+}
+
+.overview-footer > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.activity-legend-dot {
+  width: 8px;
+  height: 8px;
+  background: #a78bfa;
+  border-radius: 50%;
+}
