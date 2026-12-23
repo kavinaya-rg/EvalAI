@@ -142,3 +142,26 @@ B.Tech — Information Technology
 ---
 
 *EvalAI — Making AI quality measurable.*
+
+## Application Screenshots
+
+### Dashboard
+![EvalAI Dashboard](screenshots/dashboard.png)
+
+### Evaluation
+![Evaluation](screenshots/evaluate.png)
+
+### Evaluation History
+![History](screenshots/history.png)
+
+### Model Comparison
+![Compare Models](screenshots/compare-models.png)
+
+### Analytics
+![Analytics](screenshots/analytics.png)
+
+### Reports
+![Reports](screenshots/reports.png)
+
+### Backend API Documentation
+![API Documentation](screenshots/api-docs.png)
